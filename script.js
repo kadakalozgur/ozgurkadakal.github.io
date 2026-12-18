@@ -136,7 +136,7 @@
 
       statProjects: '15',
       statProjectsLabel: 'Toplam Proje',
-      statTech: '1.1K+',
+      statTech: '1.2K+',
       statTechLabel: 'Toplam Commit',
       statYears: '2+',
       statYearsLabel: 'Yıllık Deneyim',
@@ -684,7 +684,7 @@
 
       statProjects: '15',
       statProjectsLabel: 'Total Projects',
-      statTech: '1.1K+',
+      statTech: '1.2K+',
       statTechLabel: 'Total Commits',
       statYears: '2+',
       statYearsLabel: 'Years of Experience',
