@@ -1179,15 +1179,181 @@
   const langButtons = document.querySelectorAll('.lang-switch__btn');
   const langSwitchEl = document.getElementById('langSwitch');
 
+  let currentLang = null;
+  let langSwitchTimer = null;
+  let langEnterTimer = null;
+  let isSwitchingLang = false;
+  let pendingLayoutSync = false;
+
+  const I18N_EXCLUDED_SELECTOR =
+    '.project-card, .skill-category, .contact-card, .trail-options__btn, .navbar__logo';
+
+  const I18N_CONTAINER_LOCK_SELECTOR =
+    '.about__facts li, .about-bento__list li, .project-detail-info__note';
+
+  const I18N_WIDTH_LOCK_SELECTOR =
+    '.navbar__links a[data-i18n], .hero__cta .btn[data-i18n], .about__content > .btn[data-i18n], .projects__view-all .btn [data-i18n], .about-cta__btn [data-i18n]';
+
+  const I18N_NO_HEIGHT_LOCK_SELECTOR =
+    '.navbar__links a[data-i18n], .projects__view-all .btn [data-i18n], .about-cta__btn [data-i18n], .project-detail-back [data-i18n], .project-detail-github-btn [data-i18n]';
+
+  function measureLayoutSize(el) {
+    const rect = el.getBoundingClientRect();
+    const ow = el.offsetWidth;
+    const oh = el.offsetHeight;
+    let w = rect.width;
+    let h = rect.height;
+
+    if (ow > 0 && rect.width > 0) {
+      const scaleX = rect.width / ow;
+      if (Math.abs(scaleX - 1) > 0.02) w = ow;
+    }
+    if (oh > 0 && rect.height > 0) {
+      const scaleY = rect.height / oh;
+      if (Math.abs(scaleY - 1) > 0.02) h = oh;
+    }
+    return { width: w, height: h };
+  }
+
+  function syncI18nLayout() {
+    if (isSwitchingLang) {
+      pendingLayoutSync = true;
+      return;
+    }
+    pendingLayoutSync = false;
+
+    const activeLang = currentLang === 'en' ? 'en' : 'tr';
+    const otherLang = activeLang === 'en' ? 'tr' : 'en';
+    const activeDict = translations[activeLang];
+    const otherDict = translations[otherLang];
+    if (!activeDict || !otherDict) return;
+
+    const allI18n = Array.from(document.querySelectorAll('[data-i18n]'));
+    const swapList = [];
+    const widthTargets = [];
+    const heightTargetSet = new Set();
+
+    allI18n.forEach((el) => {
+      if (el.closest(I18N_EXCLUDED_SELECTOR)) return;
+
+      const key = el.getAttribute('data-i18n');
+      if (
+        activeDict[key] === undefined ||
+        otherDict[key] === undefined ||
+        activeDict[key] === otherDict[key]
+      ) {
+        return;
+      }
+
+      swapList.push({ el, key });
+
+      if (el.matches(I18N_WIDTH_LOCK_SELECTOR)) {
+        widthTargets.push({ el, key });
+      }
+
+      const container = el.closest(I18N_CONTAINER_LOCK_SELECTOR);
+      if (container) {
+        heightTargetSet.add(container);
+      } else if (!el.matches(I18N_NO_HEIGHT_LOCK_SELECTOR)) {
+        heightTargetSet.add(el);
+      }
+    });
+
+    const heightTargets = Array.from(heightTargetSet);
+    if (!widthTargets.length && !heightTargets.length) return;
+
+    const savedScrollY = window.scrollY;
+
+    // Eski kilitleri temizle ki mevcut ekran genişliğine göre taze ölçüm yapılsın
+    widthTargets.forEach(({ el }) => {
+      el.classList.remove('i18n-lock-w');
+      el.style.removeProperty('--i18n-min-w');
+    });
+    heightTargets.forEach((el) => {
+      el.classList.remove('i18n-lock-h');
+      el.style.removeProperty('--i18n-min-h');
+    });
+
+    // Aşama 1: Yatay genişliği değişen öğeleri kilitle (navbar linkleri, butonlar)
+    if (widthTargets.length) {
+      const wActive = widthTargets.map(({ el }) => measureLayoutSize(el).width);
+
+      widthTargets.forEach(({ el, key }) => {
+        el.textContent = otherDict[key];
+      });
+      const wOther = widthTargets.map(({ el }) => measureLayoutSize(el).width);
+
+      widthTargets.forEach(({ el, key }, idx) => {
+        el.textContent = activeDict[key];
+        const maxW = Math.max(wActive[idx], wOther[idx]);
+        if (maxW > 0 && Math.abs(wActive[idx] - wOther[idx]) > 0.5) {
+          el.style.setProperty('--i18n-min-w', Math.ceil(maxW) + 'px');
+          el.classList.add('i18n-lock-w');
+        }
+      });
+    }
+
+    // Aşama 2: Satır sayısı değişebilen metinlerin ve kapsayıcıların yüksekliğini kilitle
+    if (heightTargets.length) {
+      const hActive = heightTargets.map((el) => measureLayoutSize(el).height);
+
+      swapList.forEach(({ el, key }) => {
+        el.textContent = otherDict[key];
+      });
+      const hOther = heightTargets.map((el) => measureLayoutSize(el).height);
+
+      swapList.forEach(({ el, key }) => {
+        el.textContent = activeDict[key];
+      });
+
+      heightTargets.forEach((el, idx) => {
+        const maxH = Math.max(hActive[idx], hOther[idx]);
+        if (maxH > 0 && Math.abs(hActive[idx] - hOther[idx]) > 0.5) {
+          el.style.setProperty('--i18n-min-h', (Math.ceil(maxH * 10) / 10) + 'px');
+          el.classList.add('i18n-lock-h');
+        }
+      });
+    }
+
+    if (window.scrollY !== savedScrollY) {
+      const prevScrollBehavior = rootElement.style.scrollBehavior;
+      rootElement.style.scrollBehavior = 'auto';
+      window.scrollTo(0, savedScrollY);
+      rootElement.style.scrollBehavior = prevScrollBehavior;
+    }
+  }
+
+  function initI18nLayoutStability() {
+    syncI18nLayout();
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => syncI18nLayout());
+    }
+    window.addEventListener('load', () => syncI18nLayout());
+
+    let lastWidth = window.innerWidth;
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => syncI18nLayout(), 120);
+    });
+  }
+
   function applyLanguage(lang) {
-    const dict = translations[lang] || translations.tr;
+    const targetLang = translations[lang] ? lang : 'tr';
+    const dict = translations[targetLang];
     const elements = document.querySelectorAll('[data-i18n]');
 
     const isFirstLoad = rootElement.classList.contains('lang-not-ready') || !window.__langInitialized;
+    if (!isFirstLoad && targetLang === currentLang) return;
+
     window.__langInitialized = true;
+    currentLang = targetLang;
 
     rootElement.classList.remove('pref-lang-tr', 'pref-lang-en');
-    rootElement.classList.add('pref-lang-' + lang);
+    rootElement.classList.add('pref-lang-' + targetLang);
 
     if (isFirstLoad) {
       rootElement.classList.add('lang-applying-instantly');
@@ -1216,9 +1382,16 @@
         });
       });
     } else {
-      elements.forEach(el => el.classList.add('lang-exit'));
+      if (langSwitchTimer) clearTimeout(langSwitchTimer);
+      if (langEnterTimer) clearTimeout(langEnterTimer);
+      isSwitchingLang = true;
 
-      setTimeout(() => {
+      elements.forEach(el => {
+        el.classList.remove('lang-enter');
+        el.classList.add('lang-exit');
+      });
+
+      langSwitchTimer = setTimeout(() => {
         elements.forEach(el => {
           const key = el.getAttribute('data-i18n');
           if (dict[key] !== undefined) el.textContent = dict[key];
@@ -1239,15 +1412,23 @@
         });
 
         elements.forEach(el => el.classList.add('lang-enter'));
-        setTimeout(() => elements.forEach(el => el.classList.remove('lang-enter')), 260);
+        isSwitchingLang = false;
+
+        if (pendingLayoutSync) {
+          syncI18nLayout();
+        }
+
+        langEnterTimer = setTimeout(() => {
+          elements.forEach(el => el.classList.remove('lang-enter'));
+        }, 260);
 
       }, 250);
     }
 
-    rootElement.setAttribute('lang', lang);
-    langButtons.forEach(btn => btn.classList.toggle('is-active', btn.dataset.lang === lang));
-    if (langSwitchEl) langSwitchEl.setAttribute('data-active', lang);
-    localStorage.setItem(STORAGE_KEYS.lang, lang);
+    rootElement.setAttribute('lang', targetLang);
+    langButtons.forEach(btn => btn.classList.toggle('is-active', btn.dataset.lang === targetLang));
+    if (langSwitchEl) langSwitchEl.setAttribute('data-active', targetLang);
+    localStorage.setItem(STORAGE_KEYS.lang, targetLang);
   }
 
   function initLanguage() {
@@ -2332,6 +2513,7 @@
   initTheme();
   initLanguage();
   setActiveNavLink();
+  initI18nLayoutStability();
   handleNavbarScroll();
   const heroDots = initHeroDots();
   const cursorTrail = initCursorTrail();

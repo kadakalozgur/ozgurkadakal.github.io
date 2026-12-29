@@ -1433,7 +1433,7 @@ html.pref-lang-tr .lang-switch__btn[data-lang="en"] {
 }
 
 /* ============================================================
-   DİL GEÇİŞ ANİMASYONU
+   DİL GEÇİŞ ANİMASYONU VE BOYUT SABİTLEME (LAYOUT SHIFT ÖNLEME)
    ============================================================ */
 [data-i18n] {
   transition:
@@ -1452,6 +1452,42 @@ html.pref-lang-tr .lang-switch__btn[data-lang="en"] {
 [data-i18n].lang-enter {
   opacity: 1;
   filter: blur(0px);
+}
+
+.i18n-lock-h {
+  min-height: var(--i18n-min-h, auto);
+}
+
+.hero__stat-label.i18n-lock-h {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.about__content > .btn.i18n-lock-w {
+  min-width: var(--i18n-min-w, auto);
+  justify-content: center;
+}
+
+.projects__view-all .btn [data-i18n].i18n-lock-w {
+  display: inline-block;
+  min-width: var(--i18n-min-w, auto);
+  text-align: center;
+}
+
+@media (min-width: 769px) {
+  .navbar__links a.i18n-lock-w {
+    min-width: var(--i18n-min-w, auto);
+    text-align: center;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 421px) {
+  .hero__cta .btn.i18n-lock-w {
+    min-width: var(--i18n-min-w, auto);
+    justify-content: center;
+  }
 }
 
 

@@ -245,6 +245,10 @@
   line-height: 1.55;
 }
 
+.project-detail-info__features li > span[data-i18n] {
+  display: block;
+}
+
 .project-detail-feature-group {
   margin-bottom: 22px;
 }

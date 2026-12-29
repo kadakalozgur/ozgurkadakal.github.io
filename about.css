@@ -312,6 +312,7 @@ main.main--fit-content {
 }
 
 .about-cta__text {
+  flex: 1 1 320px;
   min-width: 0;
 }
 
@@ -363,6 +364,14 @@ main.main--fit-content {
 
 .about-cta__btn:hover svg {
   transform: translateX(3px);
+}
+
+@media (min-width: 769px) {
+  .about-cta__btn [data-i18n].i18n-lock-w {
+    display: inline-block;
+    min-width: var(--i18n-min-w, auto);
+    text-align: center;
+  }
 }
 
 
@@ -667,6 +676,11 @@ main.main--fit-content {
     align-items: flex-start;
     padding: 24px;
     margin-bottom: 48px;
+  }
+
+  .about-cta__text {
+    flex: none;
+    width: 100%;
   }
 
   .about-cta__btn {
